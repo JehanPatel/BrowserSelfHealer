@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in self-healer
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting a bug! Please do not include API keys or sensitive DOM/screenshots.
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Automation Backend
+      options:
+        - Playwright (async)
+        - Playwright (sync)
+        - Selenium
+        - Core / other
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Python, self-healer, and Playwright/Selenium versions
+      placeholder: Python 3.11, self-healer 0.1.0, playwright 1.x
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened vs. what you expected?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Traceback / Audit Log snippet
+      render: text
