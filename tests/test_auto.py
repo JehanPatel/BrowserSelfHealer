@@ -14,7 +14,6 @@ from healer import enable_self_healing, get_heal_stats
 from healer.auto import _run_sync, clean_dom
 from healer.core import HealResponse, SelectorStore
 
-
 # ---------------------------------------------------------------------------
 # Fake driver helpers with matching __module__ prefixes
 # ---------------------------------------------------------------------------
@@ -48,7 +47,9 @@ def _make_fake_async_page(failing: set[str], modal_open: bool = False):
         {
             "__module__": mod_name,
             "locator": lambda self, selector, **kw: FakeLocator(selector),
-            "content": AsyncMock(return_value="<html><body><button id='v2'>Go</button></body></html>"),
+            "content": AsyncMock(
+                return_value="<html><body><button id='v2'>Go</button></body></html>"
+            ),
             "screenshot": AsyncMock(return_value=b"\x89PNG"),
             "title": AsyncMock(return_value="Portal"),
         },
