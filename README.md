@@ -104,9 +104,24 @@ ruff check healer tests
 pytest
 ```
 
-## Demos
+## Demos (Test Project Run Guide)
 
-```bash
+From the repository root directory:
+
+```powershell
+# 1. Create and activate virtual environment
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 2. Install library dependencies and Playwright Chromium browser
+pip install --upgrade pip
+pip install -e ".[all]"
+playwright install chromium
+
+# 3. Set your Gemini API key
+$env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"
+
+# 4. Run all three 4-scenario demo scripts
 python demo/test_async_pw.py
 python demo/test_sync_pw.py
 python demo/test_selenium.py
