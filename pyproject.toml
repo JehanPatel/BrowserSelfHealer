@@ -22,7 +22,7 @@ classifiers = [
 ]
 dependencies = [
     "google-antigravity",
-    "pydantic>=2.0",
+    "pydantic>=2.14.4",
     "beautifulsoup4>=4.12",
 ]
 
