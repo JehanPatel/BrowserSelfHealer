@@ -5,6 +5,19 @@ All notable changes to **self-healer** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-31
+
+### Added
+- In-memory heal event tracking in `AuditLogger` with `records()` and `format_summary()`.
+- Public `get_heal_history()` and `format_heal_summary()` helpers exported from `healer`.
+- `applied` status flag (`[APPLIED]` / `[ABORTED]`) on every heal audit record.
+- Removed-feature + decoy-neighbor scenario (`?removed=1`) in `demo/mock_portal.html` and all three demo scripts (now 5 scenarios each), printing heal summaries after healed/aborted runs.
+- Unit tests covering heal history, summary formatting, and decoy/removed-feature abort behavior.
+
+### Changed
+- Tightened `SYSTEM_PROMPT` to explicitly warn against clicking neighboring/decoy buttons with different intent when a target element appears removed.
+- Updated `pydantic` minimum requirement to `>=2.14.4`.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
