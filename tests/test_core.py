@@ -68,6 +68,8 @@ def test_selector_store_thread_safety(tmp_path: Path) -> None:
 def test_audit_logger_appends_jsonl(tmp_path: Path) -> None:
     audit_file = tmp_path / "heal_audit.jsonl"
     logger = AuditLogger(audit_file)
+    assert logger.format_summary() == "Self-heal summary: 0 heals recorded."
+
     logger.log(
         driver="playwright_async",
         original_selector="#submit-btn",
@@ -76,15 +78,34 @@ def test_audit_logger_appends_jsonl(tmp_path: Path) -> None:
         confidence=0.95,
         reason="ID renamed to v2-submit-filing-cta",
         action="retry_with_new_target",
+        applied=True,
+    )
+    logger.log(
+        driver="playwright_async",
+        original_selector="#submit-btn",
+        healed_selector=None,
+        issue_type="unrecoverable",
+        confidence=0.20,
+        reason="Button removed; only Save Draft decoy present",
+        action="abort",
+        applied=False,
     )
     lines = audit_file.read_text(encoding="utf-8").strip().splitlines()
-    assert len(lines) == 1
+    assert len(lines) == 2
     record = json.loads(lines[0])
     assert record["driver"] == "playwright_async"
     assert record["original_selector"] == "#submit-btn"
     assert record["healed_selector"] == "#v2-submit-filing-cta"
     assert record["confidence"] == 0.95
+    assert record["applied"] is True
     assert "timestamp" in record
+
+    history = logger.records()
+    assert len(history) == 2
+    summary = logger.format_summary()
+    assert "Self-heal summary (2 event(s)):" in summary
+    assert "[APPLIED] #submit-btn -> #v2-submit-filing-cta" in summary
+    assert "[ABORTED] #submit-btn | unrecoverable | conf=0.20" in summary
 
 
 @pytest.mark.asyncio

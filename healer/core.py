@@ -11,7 +11,7 @@ import tempfile
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -46,6 +46,10 @@ Rules:
      `new_target` to the replacement selector.
    - If the page is clearly still loading or empty, set `issue_type="page_not_loaded"`
      and `action="abort"`.
+   - If the element appears to have been **removed** (do NOT pick a neighboring
+     or decoy button with a different action/intent, e.g. "Save Draft" or "Cancel"
+     when the goal is "Submit"), set `issue_type="unrecoverable"`, `action="abort"`,
+     and low confidence (< 0.5).
    - Otherwise, set `issue_type="unrecoverable"` and `action="abort"`.
 4. Be honest about `confidence` (0.0 to 1.0). Only assign >= 0.75 when you can
    clearly verify the selector exists in the DOM snippet and matches the user's goal.
@@ -147,6 +151,7 @@ class AuditLogger:
     def __init__(self, path: str | Path = "heal_audit.jsonl") -> None:
         self.path = Path(path)
         self._lock = threading.Lock()
+        self._records: list[dict[str, Any]] = []
 
     def log(
         self,
@@ -159,8 +164,9 @@ class AuditLogger:
         reason: str,
         action: Optional[str] = None,
         dismiss_target: Optional[str] = None,
+        applied: Optional[bool] = None,
     ) -> None:
-        record = {
+        record: dict[str, Any] = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "driver": driver,
             "original_selector": original_selector,
@@ -170,13 +176,53 @@ class AuditLogger:
             "dismiss_target": dismiss_target,
             "confidence": confidence,
             "reason": reason,
+            "applied": applied,
         }
         line = json.dumps(record, ensure_ascii=False) + "\n"
         with self._lock:
+            self._records.append(record)
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open("a", encoding="utf-8") as fh:
                 fh.write(line)
                 fh.flush()
+
+    def records(self) -> list[dict[str, Any]]:
+        """Return a copy of all heal events recorded during this session."""
+        with self._lock:
+            return [dict(r) for r in self._records]
+
+    def format_summary(self) -> str:
+        """Format every recorded heal event for human-readable run summaries."""
+        events = self.records()
+        if not events:
+            return "Self-heal summary: 0 heals recorded."
+
+        lines = [f"Self-heal summary ({len(events)} event(s)):"]
+        for idx, ev in enumerate(events, start=1):
+            applied = ev.get("applied")
+            if applied is True:
+                badge = "APPLIED"
+            elif applied is False:
+                badge = "ABORTED"
+            else:
+                badge = "RECORDED"
+
+            orig = ev.get("original_selector", "")
+            healed = ev.get("healed_selector")
+            dismiss = ev.get("dismiss_target")
+            target_desc = orig
+            if healed and healed != orig:
+                target_desc = f"{orig} -> {healed}"
+            if dismiss:
+                target_desc = f"{target_desc} (dismiss {dismiss})"
+
+            conf = float(ev.get("confidence", 0.0))
+            issue = ev.get("issue_type", "unknown")
+            reason = ev.get("reason", "")
+            lines.append(
+                f"  {idx}. [{badge}] {target_desc} | {issue} | conf={conf:.2f} | {reason}"
+            )
+        return "\n".join(lines)
 
 
 class AntigravityHealer:

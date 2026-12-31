@@ -115,6 +115,8 @@ def _audit_response(
     driver_name: str,
     original_selector: str,
     response: HealResponse,
+    *,
+    applied: bool,
 ) -> None:
     audit_logger.log(
         driver=driver_name,
@@ -125,6 +127,7 @@ def _audit_response(
         reason=response.reason,
         action=response.action,
         dismiss_target=response.dismiss_target,
+        applied=applied,
     )
 
 
@@ -195,14 +198,16 @@ class _AsyncHealingLocator:
             failed_target=self._active_selector,
             error_message=str(error),
         )
+        applied = _should_apply(response, self._page_proxy._min_confidence)
         _audit_response(
             self._page_proxy._audit_logger,
             "playwright_async",
             self._original_selector,
             response,
+            applied=applied,
         )
 
-        if not _should_apply(response, self._page_proxy._min_confidence):
+        if not applied:
             raise error
 
         target_selector = response.new_target or self._active_selector
@@ -365,14 +370,16 @@ class _SyncHealingLocator:
             failed_target=self._active_selector,
             error_message=str(error),
         )
+        applied = _should_apply(response, self._page_proxy._min_confidence)
         _audit_response(
             self._page_proxy._audit_logger,
             "playwright_sync",
             self._original_selector,
             response,
+            applied=applied,
         )
 
-        if not _should_apply(response, self._page_proxy._min_confidence):
+        if not applied:
             raise error
 
         target_selector = response.new_target or self._active_selector
@@ -541,14 +548,16 @@ class _HealingWebElement:
             error_message=str(error),
             target_type=target_type,
         )
+        applied = _should_apply(response, self._driver_proxy._min_confidence)
         _audit_response(
             self._driver_proxy._audit_logger,
             "selenium",
             self._original_value,
             response,
+            applied=applied,
         )
 
-        if not _should_apply(response, self._driver_proxy._min_confidence):
+        if not applied:
             raise error
 
         target_value = response.new_target or self._active_value
@@ -638,9 +647,16 @@ class _HealingWebDriver:
                 error_message=str(exc),
                 target_type=target_type,
             )
-            _audit_response(self._audit_logger, "selenium", value, response)
+            applied = _should_apply(response, self._min_confidence)
+            _audit_response(
+                self._audit_logger,
+                "selenium",
+                value,
+                response,
+                applied=applied,
+            )
 
-            if not _should_apply(response, self._min_confidence):
+            if not applied:
                 raise exc
 
             if response.action == "dismiss_then_retry" and response.dismiss_target:
@@ -718,6 +734,22 @@ def get_heal_stats(target: Any) -> dict[str, int]:
         "heals_used": healer.heals_used,
         "max_heals": healer.max_heals,
     }
+
+
+def get_heal_history(target: Any) -> list[dict[str, Any]]:
+    """Return all heal events recorded during this wrapped session."""
+    audit_logger = getattr(target, "_audit_logger", None)
+    if audit_logger is None:
+        raise TypeError("Target is not wrapped with enable_self_healing().")
+    return audit_logger.records()
+
+
+def format_heal_summary(target: Any) -> str:
+    """Format a human-readable run summary of every heal event for this session."""
+    audit_logger = getattr(target, "_audit_logger", None)
+    if audit_logger is None:
+        raise TypeError("Target is not wrapped with enable_self_healing().")
+    return audit_logger.format_summary()
 
 
 def enable_self_healing(

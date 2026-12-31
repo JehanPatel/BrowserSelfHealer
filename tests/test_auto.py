@@ -10,7 +10,12 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from healer import enable_self_healing, get_heal_stats
+from healer import (
+    enable_self_healing,
+    format_heal_summary,
+    get_heal_history,
+    get_heal_stats,
+)
 from healer.auto import _run_sync, clean_dom
 from healer.core import HealResponse, SelectorStore
 
@@ -278,6 +283,45 @@ async def test_async_pw_low_confidence_does_not_apply(
     with pytest.raises(RuntimeError, match="not found"):
         await page.locator("#submit-btn").click()
     assert not store_path.exists()
+    history = get_heal_history(page)
+    assert len(history) == 1
+    assert history[0]["applied"] is False
+    summary = format_heal_summary(page)
+    assert "[ABORTED]" in summary
+    assert "Low confidence guess" in summary
+
+
+@pytest.mark.asyncio
+async def test_async_pw_removed_feature_aborts_without_clicking_decoy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store_path = tmp_path / "selectors.json"
+    raw, state = _make_fake_async_page(failing={"#submit-btn"})
+    page = enable_self_healing(
+        raw,
+        store_path=store_path,
+        audit_path=tmp_path / "audit.jsonl",
+    )
+    monkeypatch.setattr(
+        page._healer,
+        "diagnose",
+        AsyncMock(
+            return_value=HealResponse(
+                issue_type="unrecoverable",
+                action="abort",
+                new_target=None,
+                confidence=0.25,
+                reason="Submit button removed; nearby Save Draft is a different action",
+            )
+        ),
+    )
+    with pytest.raises(RuntimeError, match="not found"):
+        await page.locator("#submit-btn").click()
+    assert state["clicked"] == []
+    assert not store_path.exists()
+    summary = format_heal_summary(page)
+    assert "[ABORTED]" in summary
+    assert "unrecoverable" in summary
 
 
 # ---------------------------------------------------------------------------

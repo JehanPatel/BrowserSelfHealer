@@ -1,4 +1,4 @@
-"""4-scenario demo for Sync Playwright self-healing."""
+"""5-scenario demo for Sync Playwright self-healing."""
 
 from __future__ import annotations
 
@@ -11,12 +11,13 @@ if str(ROOT) not in sys.path:
 
 from playwright.sync_api import sync_playwright
 
-from healer import enable_self_healing
+from healer import enable_self_healing, format_heal_summary, get_heal_stats
 
 DEMO_DIR = Path(__file__).resolve().parent
 PORTAL_URL = (DEMO_DIR / "mock_portal.html").as_uri()
 STORE_PATH = DEMO_DIR / "selectors_sync_pw.json"
 AUDIT_PATH = DEMO_DIR / "heal_audit_sync_pw.jsonl"
+REMOVED_STORE_PATH = DEMO_DIR / "selectors_sync_pw_removed.json"
 
 
 def run_scenario(browser, label: str, query: str) -> int:
@@ -37,10 +38,41 @@ def run_scenario(browser, label: str, query: str) -> int:
     status = page.locator("#status").inner_text(timeout=3000)
     assert "submitted successfully" in status.lower(), f"Unexpected status: {status!r}"
 
-    ai_calls = page._healer.ai_calls
+    ai_calls = get_heal_stats(page)["ai_calls"]
     print(f"[{label}] PASS | status={status!r} | ai_calls={ai_calls}")
+    if ai_calls:
+        print(format_heal_summary(page))
     context.close()
     return ai_calls
+
+
+def run_removed_scenario(browser) -> None:
+    if REMOVED_STORE_PATH.exists():
+        REMOVED_STORE_PATH.unlink()
+    context = browser.new_context()
+    raw_page = context.new_page()
+    page = enable_self_healing(
+        raw_page,
+        store_path=REMOVED_STORE_PATH,
+        min_confidence=0.75,
+        max_heals=10,
+        audit_path=AUDIT_PATH,
+    )
+    page.goto(f"{PORTAL_URL}?removed=1")
+    aborted = False
+    try:
+        page.locator("#submit-btn").click(timeout=4000)
+    except Exception:
+        aborted = True
+
+    status_text = (page.locator("#status").text_content() or "").strip()
+    assert "draft saved" not in status_text.lower(), (
+        f"False-positive heal clicked decoy button! status={status_text!r}"
+    )
+    assert aborted, "Expected removed feature to abort rather than pass!"
+    print("[5. Removed feature + decoy neighbor] PASS | aborted cleanly (decoy not clicked)")
+    print(format_heal_summary(page))
+    context.close()
 
 
 def main() -> None:
@@ -61,10 +93,12 @@ def main() -> None:
 
             c4 = run_scenario(browser, "4. Broken + blocking modal", "?broken=1&modal=1")
             assert c4 >= 1, f"Expected >=1 AI call to dismiss blocking modal, got {c4}"
+
+            run_removed_scenario(browser)
         finally:
             browser.close()
 
-    print(f"\nAll 4 Sync Playwright scenarios passed! Store: {STORE_PATH}")
+    print(f"\nAll 5 Sync Playwright scenarios passed! Store: {STORE_PATH}")
 
 
 if __name__ == "__main__":

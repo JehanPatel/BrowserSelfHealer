@@ -190,6 +190,9 @@
       <button id="submit-btn" class="primary" type="button" aria-label="Submit GST Return">
         Submit GST Return
       </button>
+      <button id="save-draft-btn" type="button" style="display:none; width:100%; margin-top:10px; padding:10px 14px; border-radius:8px; border:1px solid #2a2f3d; background:#232836; color:#e6e8ee; font-size:14px; font-weight:600; cursor:pointer;">
+        Save GST Draft
+      </button>
     </div>
 
     <div id="status" role="status" aria-live="polite"></div>
@@ -209,13 +212,18 @@
     const params = new URLSearchParams(window.location.search);
     const isBroken = params.get("broken") === "1";
     const showModal = params.get("modal") === "1";
+    const isRemoved = params.get("removed") === "1";
 
     const submitBtn = document.getElementById("submit-btn");
+    const saveDraftBtn = document.getElementById("save-draft-btn");
     const statusEl = document.getElementById("status");
     const modalEl = document.getElementById("maintenance-modal");
     const dismissBtn = document.querySelector('[data-testid="close-notice-btn"]');
 
-    if (isBroken) {
+    if (isRemoved) {
+      submitBtn.remove();
+      saveDraftBtn.style.display = "block";
+    } else if (isBroken) {
       submitBtn.id = "v2-submit-filing-cta";
       submitBtn.className = "primary v2-cta";
       submitBtn.dataset.portalVersion = "2";
@@ -231,6 +239,11 @@
 
     submitBtn.addEventListener("click", () => {
       statusEl.textContent = "GST Return submitted successfully!";
+      statusEl.style.display = "block";
+    });
+
+    saveDraftBtn.addEventListener("click", () => {
+      statusEl.textContent = "Draft saved (NOT submitted)!";
       statusEl.style.display = "block";
     });
   </script>
