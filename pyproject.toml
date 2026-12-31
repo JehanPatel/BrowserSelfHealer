@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "self-healer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Deterministic-first AI self-healing proxy for Playwright (async & sync) and Selenium using Google Antigravity."
 readme = "README.md"
 license = { file = "LICENSE" }
