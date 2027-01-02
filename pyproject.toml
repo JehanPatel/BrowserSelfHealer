@@ -23,7 +23,7 @@ classifiers = [
 dependencies = [
     "google-antigravity",
     "pydantic>=2.14.4",
-    "beautifulsoup4>=4.12",
+    "beautifulsoup4>=4.15.0",
 ]
 
 [project.optional-dependencies]
