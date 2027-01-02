@@ -33,7 +33,7 @@ all = ["playwright>=1.40", "selenium>=4.55.0"]
 dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=0.23",
-    "ruff>=0.4",
+    "ruff>=0.17.8",
     "build>=1.6.1",
     "twine>=5.0",
 ]
